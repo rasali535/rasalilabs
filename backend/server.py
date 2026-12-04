@@ -18,6 +18,11 @@ from datetime import datetime, timezone
 from enum import Enum
 from openai import OpenAI
 
+if __package__:
+    from .mari_client import MariIntelligenceClient
+else:
+    from mari_client import MariIntelligenceClient
+
 def _make_aiml_client() -> OpenAI:
     """Create a configured AI/ML API client."""
     return OpenAI(
@@ -2605,6 +2610,37 @@ else:
     from testing_centre.workspace_router import workspace_router
 
 app.include_router(workspace_router(db), prefix="/api")
+
+# Phase 1: central Mari Intelligence adapter. These routes are protected by
+# LegacyOperatorGate in enforced environments and never expose the upstream key.
+_mari_intelligence_client = MariIntelligenceClient()
+
+
+@api_router.get("/mari/status")
+async def mari_status():
+    """Return non-secret Mari connection diagnostics."""
+    return _mari_intelligence_client.diagnostics()
+
+
+@api_router.post("/mari/query")
+async def mari_query(request: Request):
+    """Forward an owner-authorized company prompt to Ralion OS Mari."""
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(400, "A JSON object is required.")
+    prompt = body.get("query") or body.get("message") or ""
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise HTTPException(400, "query is required.")
+    if len(prompt) > 12000:
+        raise HTTPException(413, "query exceeds the 12,000 character limit.")
+    request_id = (
+        request.headers.get("x-request-id")
+        or str(body.get("requestId") or "").strip()
+        or None
+    )
+    result = await _mari_intelligence_client.query(prompt, request_id=request_id)
+    return result.as_dict()
+
 
 app.include_router(api_router)
 
