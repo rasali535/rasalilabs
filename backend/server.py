@@ -350,7 +350,13 @@ async def lifespan(app: FastAPI):
         await client.admin.command('ping')
         logger.info("MongoDB connected successfully.")
     except Exception as e:
-        logger.error(f"MongoDB connection failed: {e}. Using Mock Database.")
+        logger.error("MongoDB connection failed during startup.")
+        if production_runtime():
+            # Never serve production requests against process-local ephemeral data.
+            raise RuntimeError(
+                "MongoDB is unavailable; refusing to start in production."
+            ) from e
+        logger.warning("Using in-memory MockDatabase for local development only.")
         db.use_mock()
     yield
     # Shutdown logic
@@ -382,7 +388,7 @@ if not origins:
 # customer workspace auth is enabled. Configure the operator secret first.
 if __package__:
     from .testing_centre.legacy_gate import (
-        LegacyOperatorGate, gate_enforced, operator_configured, validate_operator_token,
+        LegacyOperatorGate, gate_enforced, operator_configured, production_runtime, validate_operator_token,
     )
 else:
     from testing_centre.legacy_gate import (
@@ -422,17 +428,6 @@ api_router = APIRouter(prefix="/api")
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
-
-@app.on_event("startup")
-async def check_db_connectivity():
-    """Verify MongoDB connectivity and fallback to mock if needed."""
-    try:
-        # Attempt to get server info to verify connectivity
-        await client.server_info()
-        logger.info("MongoDB connected successfully.")
-    except Exception as e:
-        logger.error(f"MongoDB connection failed: {e}. Switching to Mock Database for stabilization.")
-        db.use_mock()
 
 @app.on_event("startup")
 async def load_model_config():

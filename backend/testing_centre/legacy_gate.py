@@ -20,10 +20,24 @@ EXEMPT = frozenset({
 EXEMPT_PREFIXES = ("/api/customer-testing/", "/api/testing/")
 
 
+def production_runtime():
+    """Recognize explicit production deployment markers without guessing hosts."""
+    explicit = any(os.getenv(name, "").strip().lower() in ("production", "prod")
+                   for name in ("APP_ENV", "ENVIRONMENT", "VERCEL_ENV"))
+    # Render marks every hosted service with RENDER=true; exclude PR previews.
+    render_production = (
+        os.getenv("RENDER", "").strip().lower() == "true"
+        and os.getenv("IS_PULL_REQUEST", "").strip().lower() != "true"
+    )
+    return explicit or render_production
+
+
 def gate_enforced():
-    # A customer-facing deployment MUST NOT expose unguarded legacy agents.
+    # Production and customer-facing deployments MUST NOT expose unguarded
+    # legacy agents. Local development remains opt-in for compatibility.
     return (
-        os.getenv("LEGACY_OPERATOR_AUTH_ENFORCED", "false").lower() == "true"
+        production_runtime()
+        or os.getenv("LEGACY_OPERATOR_AUTH_ENFORCED", "false").lower() == "true"
         or os.getenv("TESTING_WORKSPACE_AUTH_ENABLED", "false").lower() == "true"
     )
 
