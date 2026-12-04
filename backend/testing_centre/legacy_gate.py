@@ -22,8 +22,14 @@ EXEMPT_PREFIXES = ("/api/customer-testing/", "/api/testing/")
 
 def production_runtime():
     """Recognize explicit production deployment markers without guessing hosts."""
-    return any(os.getenv(name, "").strip().lower() in ("production", "prod")
-               for name in ("APP_ENV", "ENVIRONMENT", "VERCEL_ENV"))
+    explicit = any(os.getenv(name, "").strip().lower() in ("production", "prod")
+                   for name in ("APP_ENV", "ENVIRONMENT", "VERCEL_ENV"))
+    # Render marks every hosted service with RENDER=true; exclude PR previews.
+    render_production = (
+        os.getenv("RENDER", "").strip().lower() == "true"
+        and os.getenv("IS_PULL_REQUEST", "").strip().lower() != "true"
+    )
+    return explicit or render_production
 
 
 def gate_enforced():
