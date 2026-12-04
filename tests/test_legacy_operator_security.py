@@ -67,6 +67,9 @@ def secure(monkeypatch):
 def test_rollout_off_by_default_preserves_existing_agent_dashboard(monkeypatch):
     monkeypatch.delenv("LEGACY_OPERATOR_AUTH_ENFORCED", raising=False)
     monkeypatch.delenv("TESTING_WORKSPACE_AUTH_ENABLED", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
     assert gate_enforced() is False
     with TestClient(application()) as client:
         assert client.get("/api/agents").status_code == 200
@@ -151,3 +154,16 @@ def test_no_hardcoded_cognee_fallback_in_current_source():
     assert "COGNEE_API_KEY  = os.environ.get('COGNEE_API_KEY', '')" in source
     assert "app.add_middleware(LegacyOperatorGate)" in source
     assert "allow_origin_regex=None if gate_enforced()" in source
+
+
+
+def test_production_environment_enforces_legacy_operator_gate_by_default(monkeypatch):
+    monkeypatch.delenv("LEGACY_OPERATOR_AUTH_ENFORCED", raising=False)
+    monkeypatch.delenv("TESTING_WORKSPACE_AUTH_ENABLED", raising=False)
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("LEGACY_OPERATOR_TOKEN", raising=False)
+    assert gate_enforced()
+    with TestClient(application()) as client:
+        assert client.get("/api/health").status_code == 200
+        assert client.get("/api/agents").status_code == 503
+        assert client.post("/api/cognee/forget").status_code == 503
