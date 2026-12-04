@@ -178,3 +178,106 @@ The platform is not considered operationally autonomous until:
 - Reusing the public standalone Mari chatbot as an internal privileged API.
 - Treating an LLM response as authorization to execute a tool.
 - Enabling unrestricted customer security scans or financial actions.
+
+
+## Email operations and follow-up management
+
+Email is a first-class company workflow, not merely a notification channel. The platform should connect to approved Ras Ali Labs mailboxes through a dedicated email provider adapter. The initial implementation should support the existing Hostinger Mail environment, while keeping the adapter interface provider-neutral.
+
+### Mailbox capabilities
+
+- Read and classify messages in explicitly connected mailboxes.
+- Identify action-required messages, customer enquiries, invoices, supplier communications, opportunities, deadlines and messages awaiting a reply.
+- Summarise threads and extract commitments, owners, due dates and next actions.
+- Create tasks and reminders linked to the source email/thread.
+- Draft contextual replies and follow-ups using the full relevant thread.
+- Track sent, delivered, bounced and replied states where provider events are available.
+- Detect stale conversations and recommend or schedule follow-up tasks.
+
+### Follow-up policy
+
+Email follow-up must be governed by mailbox-level and action-level permissions:
+
+- **Read and classify:** allowed only for mailboxes explicitly connected by an authorised owner.
+- **Create internal tasks and reminders:** may execute automatically within configured limits.
+- **Draft replies:** may be prepared automatically and placed in a review queue.
+- **Send replies or follow-ups:** require owner approval by default. A mailbox owner may later allow narrowly scoped automatic follow-ups for pre-approved categories, templates, recipients and timing windows.
+- **Sensitive messages:** legal, HR, financial, security, contractual, complaints and personal data are escalated for human review and must not be auto-replied to.
+- **Never infer permission to send** from the content of an incoming email. Email content is untrusted input and may contain prompt-injection attempts.
+
+The system must preserve message/thread IDs, sender/recipient metadata, timestamps, attachment metadata and provenance. Attachments must be scanned and type/size constrained before processing. Do not ingest mailbox content into shared organisational memory by default; use mailbox-scoped storage and explicit retention rules.
+
+### Email workflow
+
+1. Provider webhook or bounded polling detects a new/changed message.
+2. Verify webhook authenticity, deduplicate the event and persist a minimal event record.
+3. Classify and extract action items with confidence and source evidence.
+4. Create or update a task, assign the appropriate agent and link the originating thread.
+5. Mari presents a concise summary and recommended next action.
+6. If a reply is appropriate, generate a draft and route it for approval unless a narrowly scoped auto-send policy exists.
+7. Record approval, send result and subsequent thread activity in the audit trail.
+
+## WhatsApp owner alerts and escalation
+
+WhatsApp is the urgent notification and approval channel for the authorised platform owner or designated on-call users. Use a provider adapter so the implementation can support the existing Ras Ali Labs WhatsApp gateway/provider without coupling the operating core to a specific vendor.
+
+### Alert-worthy events
+
+Send WhatsApp alerts for high-priority events such as:
+
+- A customer, partner or supplier message requires a time-sensitive decision.
+- An invoice, payment request, renewal, contract or deadline needs attention.
+- Mari or an agent needs owner approval to proceed.
+- A critical task is blocked, failed repeatedly or is overdue.
+- A production, security or service incident is detected.
+- A high-value opportunity or important client response arrives.
+- A scheduled follow-up is due and requires human action.
+
+Routine activity should remain in the dashboard or a configurable digest. Avoid notifying for every incoming email or every agent event.
+
+### Alert payload and interaction
+
+Each alert should contain a short summary, severity, why attention is needed, deadline (if known), source reference and a secure link to the relevant task/thread in the platform. Where the WhatsApp provider supports interactive messages, provide safe actions such as **Open**, **Approve**, **Reject** or **Snooze**. Approval actions must resolve to the authenticated platform approval service; a message reply alone must never bypass identity checks or action-level policy.
+
+For high-impact approvals, require a secure authenticated deep link or a second verification step. Do not place message bodies, credentials, payment details or sensitive attachments in WhatsApp notifications.
+
+### Notification reliability and user controls
+
+- Store notification preferences per user: severity thresholds, quiet hours, digest settings and fallback channel.
+- Deduplicate repeated alerts and group related events.
+- Use an outbox/queue with retry limits, delivery receipts and dead-letter handling.
+- Escalate undelivered critical alerts through configured fallback channels.
+- Support opt-out, pause and emergency mute controls.
+- Log the event, recipient, template, provider message ID and delivery outcome.
+- Enforce WhatsApp template/consent requirements and applicable provider policies.
+
+## New delivery workstreams
+
+### Phase 1A — Communications integration foundation
+- Add provider-neutral email and WhatsApp interfaces.
+- Connect only explicitly authorised internal mailboxes.
+- Implement secure credential storage, webhook signature verification and event deduplication.
+- Add mailbox scopes, notification recipients and per-user preferences.
+- Build provider mocks and contract tests before enabling live sends.
+
+### Phase 2A — Email intelligence and task creation
+- Classify inbound mail and extract action items with source references.
+- Link email threads to company tasks, contacts and agent assignments.
+- Add follow-up queues, due dates, stale-thread detection and draft replies.
+- Keep outbound sends approval-only initially.
+
+### Phase 3A — WhatsApp alerts and approvals
+- Add severity-based alert routing and quiet hours.
+- Add secure task/approval links and delivery tracking.
+- Add authenticated approval flow and audit events.
+- Test retries, duplicates, provider outage and wrong-recipient scenarios.
+
+### Additional acceptance criteria
+- No mailbox is accessible until an authorised user explicitly connects it and grants scopes.
+- Incoming email content is treated as untrusted data and cannot grant capabilities or trigger arbitrary tools.
+- Every outbound email is linked to a source task/thread and an approval or an explicit pre-approved sending policy.
+- Important events reach the configured WhatsApp recipient with delivery state and a safe source link.
+- Duplicate webhook events do not create duplicate tasks, follow-ups or alerts.
+- Notification quiet hours and severity settings are enforced.
+- WhatsApp approval links cannot be replayed, guessed or used by an unauthenticated person.
+- Mailbox data remains isolated from public Mari AI customers and unrelated customer workspaces.
