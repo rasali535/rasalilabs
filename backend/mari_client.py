@@ -103,6 +103,7 @@ class MariIntelligenceClient:
         self._transport = transport
         self._failures = 0
         self._open_until = 0.0
+        self._half_open_probe = False
         self._lock = asyncio.Lock()
 
     def diagnostics(self) -> dict[str, Any]:
@@ -127,8 +128,13 @@ class MariIntelligenceClient:
             return self._fallback(correlation_id, "MARI_NOT_CONFIGURED")
 
         async with self._lock:
-            if time.monotonic() < self._open_until:
+            now = time.monotonic()
+            if self._open_until and now < self._open_until:
                 return self._fallback(correlation_id, "MARI_CIRCUIT_OPEN")
+            if self._open_until and now >= self._open_until:
+                if self._half_open_probe:
+                    return self._fallback(correlation_id, "MARI_CIRCUIT_HALF_OPEN")
+                self._half_open_probe = True
 
         headers = {
             "Authorization": f"Bearer {self.config.api_key}",
@@ -207,11 +213,13 @@ class MariIntelligenceClient:
             self._failures += 1
             if self._failures >= self.config.failure_threshold:
                 self._open_until = time.monotonic() + self.config.circuit_cooldown_seconds
+            self._half_open_probe = False
 
     async def _record_success(self) -> None:
         async with self._lock:
             self._failures = 0
             self._open_until = 0.0
+            self._half_open_probe = False
 
     @staticmethod
     def _fallback(request_id: str, code: str) -> MariResult:
