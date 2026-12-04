@@ -293,3 +293,31 @@ For high-impact approvals, require a secure authenticated deep link or a second 
 - Notification quiet hours and severity settings are enforced.
 - WhatsApp approval links cannot be replayed, guessed or used by an unauthenticated person.
 - Mailbox data remains isolated from public Mari AI customers and unrelated customer workspaces.
+
+
+## Phase 1 implementation — Mari Intelligence adapter
+
+The Phase 1 adapter consumes the Ralion OS versioned endpoint:
+
+- `POST /api/mari/v1/intelligence`
+- Authentication: `Authorization: Bearer <Mari API key>`
+- Required upstream scope: `intelligence:read`
+- Optional upstream scope: `knowledge:read` only when company knowledge retrieval has been explicitly approved.
+- Request: `{ "query": "...", "responseFormat": "text" }`
+- Correlation: `X-Request-Id`
+- Response health fields: `modelSucceeded`, `fallbackUsed`, `requestId`, `usage`.
+
+The current Ralion OS key implementation stores a SHA-256 hash, binds each key to one organisation/workspace, enforces scopes, expiry, burst and monthly limits, and records usage. For this integration, create a dedicated key from the Ralion OS owner/admin API-key manager while operating in a dedicated internal Ras Ali Labs workspace. Explicitly select only `intelligence:read` initially; do not accept the API-key manager's default scopes. Do not reuse a customer key, a public standalone Mari credential, a browser session, or a key from an unrelated workspace. The full key is shown only once and must be stored as a backend secret.
+
+Configure the company platform backend with:
+
+- `MARI_INTELLIGENCE_BASE_URL`: the HTTPS origin of the Ralion OS deployment (no endpoint path).
+- `MARI_INTELLIGENCE_API_KEY`: the dedicated internal workspace key.
+- `MARI_INTELLIGENCE_TIMEOUT_SECONDS`: optional, default 15 seconds.
+- `MARI_INTELLIGENCE_CONNECT_RETRIES`: optional, 0 or 1; only connection-establishment failures are retried. Ambiguous read timeouts and HTTP/model failures are not retried to avoid duplicate model work or charges.
+
+The company backend exposes operator-protected `GET /api/mari/status` and `POST /api/mari/query` routes. Status reports configuration and circuit state only; it never returns the credential. The query route is behind the existing legacy operator gate in enforced environments. It forwards a bounded prompt and correlation ID and returns an explicit `ok` or `degraded` result.
+
+If Mari is unconfigured, unreachable, rate-limited, returns an invalid response, or reports its own model fallback, the adapter returns a deterministic degraded response stating that no requested work was executed or completed. It never claims a task was completed. The adapter uses a process-local circuit breaker, bounded connect-only retry, safe error logging and no prompt or credential logging.
+
+Phase 1 does not yet delegate to the eight agents or execute tools. It establishes the intelligence boundary and contract tests; task contracts, approval/policy enforcement and agent delegation remain Phase 2 and Phase 3 work. The first live key must be created and configured by an authorised Ralion OS owner; no credential is committed to this repository.
