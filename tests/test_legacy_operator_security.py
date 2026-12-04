@@ -70,6 +70,8 @@ def test_rollout_off_by_default_preserves_existing_agent_dashboard(monkeypatch):
     monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.delenv("VERCEL_ENV", raising=False)
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.delenv("IS_PULL_REQUEST", raising=False)
     assert gate_enforced() is False
     with TestClient(application()) as client:
         assert client.get("/api/agents").status_code == 200
@@ -167,3 +169,17 @@ def test_production_environment_enforces_legacy_operator_gate_by_default(monkeyp
         assert client.get("/api/health").status_code == 200
         assert client.get("/api/agents").status_code == 503
         assert client.post("/api/cognee/forget").status_code == 503
+
+
+
+def test_render_production_enforces_gate_but_pull_request_preview_does_not(monkeypatch):
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
+    monkeypatch.delenv("LEGACY_OPERATOR_AUTH_ENFORCED", raising=False)
+    monkeypatch.delenv("TESTING_WORKSPACE_AUTH_ENABLED", raising=False)
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.delenv("IS_PULL_REQUEST", raising=False)
+    assert gate_enforced()
+    monkeypatch.setenv("IS_PULL_REQUEST", "true")
+    assert not gate_enforced()
