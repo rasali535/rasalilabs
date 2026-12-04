@@ -219,7 +219,19 @@ The system must preserve message/thread IDs, sender/recipient metadata, timestam
 
 ## WhatsApp owner alerts and escalation
 
-WhatsApp is the urgent notification and approval channel for the authorised platform owner or designated on-call users. Use a provider adapter so the implementation can support the existing Ras Ali Labs WhatsApp gateway/provider without coupling the operating core to a specific vendor.
+WhatsApp is the urgent notification and approval channel for the authorised platform owner or designated on-call users. **Reuse the WhatsApp gateway already integrated with Ralion OS. Do not build, purchase or configure a second WhatsApp gateway for this platform.**
+
+The company platform should call the existing Ralion OS WhatsApp integration through a narrow, authenticated internal service contract. The gateway remains owned and operated by the Ralion OS integration layer; this repository consumes its approved send/notification capability. Before implementation, inspect the actual Ralion OS gateway routes, authentication, tenant/session model, webhook handling, delivery receipts, rate limits and supported message types. Reuse the established integration and its existing deployment/configuration rather than duplicating Zernio/provider logic or creating a parallel connection.
+
+The integration must:
+- Use a dedicated service identity and narrowly scoped permission for internal company alerts.
+- Identify the recipient from an explicitly configured and verified owner/on-call contact, never from arbitrary email content or an LLM guess.
+- Preserve existing Ralion OS tenant isolation and WhatsApp connection ownership.
+- Reuse existing webhook signature verification, message IDs, delivery tracking, retries and rate limits where available.
+- Add idempotency and correlation IDs so retries cannot create duplicate alerts.
+- Keep internal company notifications logically separated from customer-facing Mari AI conversations.
+- Never expose gateway credentials or provider tokens to the frontend, agents or model context.
+- Provide a clear unavailable/degraded state if the Ralion OS gateway is down; do not silently fall back to an unapproved WhatsApp provider.
 
 ### Alert-worthy events
 
@@ -254,9 +266,9 @@ For high-impact approvals, require a secure authenticated deep link or a second 
 ## New delivery workstreams
 
 ### Phase 1A — Communications integration foundation
-- Add provider-neutral email and WhatsApp interfaces.
+- Add a provider-neutral email interface and a WhatsApp notification adapter that consumes the existing Ralion OS gateway.
 - Connect only explicitly authorised internal mailboxes.
-- Implement secure credential storage, webhook signature verification and event deduplication.
+- Implement secure mailbox credential storage, webhook signature verification and event deduplication; authenticate the internal Ralion OS gateway call using its supported service-auth mechanism.
 - Add mailbox scopes, notification recipients and per-user preferences.
 - Build provider mocks and contract tests before enabling live sends.
 
@@ -267,7 +279,7 @@ For high-impact approvals, require a secure authenticated deep link or a second 
 - Keep outbound sends approval-only initially.
 
 ### Phase 3A — WhatsApp alerts and approvals
-- Add severity-based alert routing and quiet hours.
+- Add severity-based alert routing and quiet hours on top of the existing Ralion OS WhatsApp gateway.
 - Add secure task/approval links and delivery tracking.
 - Add authenticated approval flow and audit events.
 - Test retries, duplicates, provider outage and wrong-recipient scenarios.
@@ -276,7 +288,7 @@ For high-impact approvals, require a secure authenticated deep link or a second 
 - No mailbox is accessible until an authorised user explicitly connects it and grants scopes.
 - Incoming email content is treated as untrusted data and cannot grant capabilities or trigger arbitrary tools.
 - Every outbound email is linked to a source task/thread and an approval or an explicit pre-approved sending policy.
-- Important events reach the configured WhatsApp recipient with delivery state and a safe source link.
+- Important events reach the configured WhatsApp recipient through the existing Ralion OS gateway with delivery state and a safe source link; no duplicate gateway is introduced.
 - Duplicate webhook events do not create duplicate tasks, follow-ups or alerts.
 - Notification quiet hours and severity settings are enforced.
 - WhatsApp approval links cannot be replayed, guessed or used by an unauthenticated person.
