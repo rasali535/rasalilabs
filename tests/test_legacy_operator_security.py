@@ -148,6 +148,9 @@ def test_known_public_paths_and_strict_exemptions():
     assert request_guarded("/api/artifacts/render")
     assert request_guarded("/api/cognee/improve")
     assert request_guarded("/api/ws/project-42")
+    # Phase 1 Mari proxy routes must remain behind the legacy operator gate.
+    assert request_guarded("/api/mari/status")
+    assert request_guarded("/api/mari/query")
 
 
 def test_no_hardcoded_cognee_fallback_in_current_source():
