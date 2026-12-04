@@ -8,9 +8,9 @@ Welcome to **Ras Ali Labs**, a state-of-the-art multi-agent collaboration platfo
 
 * **Multi-Agent Boardroom & Workflows**: Run multi-agent simulations with specialised roles including CEO, CFO, HR, UX, DevOps, and developers (Frontend/Backend) working together on product requirements, budgets, designs, and code.
 * **Cognitive Memory Dashboard**: Integrated with **Cognee Cloud**, enabling agents to automatically recall relevant history, capture details from their discussions, and store them directly into a persistent semantic knowledge graph.
-* **Intelligent Model Router (AI/ML Mix)**: 
-  * **Reasoning**: Powered by **GPT-4o-Mini** (via AI/ML API) for fast, low-latency strategic decision-making.
-  * **Coding**: Powered by **Qwen 2.5 Coder 32B** (via AI/ML API) for high-fidelity code synthesis and implementation.
+* **Intelligent Model Router (AI/ML API)**:
+  * **Default reasoning and coding model**: Anthropic Claude 3.5 Sonnet via AI/ML API, configurable with server-side environment variables.
+  * Model routing is controlled by the backend; do not assume legacy GPT-4o Mini or Qwen defaults.
 * **Interactive APIs**: Full OpenAPI/Swagger interactive developer documentation hosted locally.
 
 ---
