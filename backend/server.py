@@ -2625,7 +2625,10 @@ async def mari_status():
 @api_router.post("/mari/query")
 async def mari_query(request: Request):
     """Forward an owner-authorized company prompt to Ralion OS Mari."""
-    body = await request.json()
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(400, "A valid JSON object is required.")
     if not isinstance(body, dict):
         raise HTTPException(400, "A JSON object is required.")
     prompt = body.get("query") or body.get("message") or ""
